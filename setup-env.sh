@@ -6,6 +6,7 @@ export CDK_CLI_VERSION=2.1032.0
 export CDK_LIB_VERSION=2.225.0
 export PACKER_VERSION=1.14.3
 export TASKCAT_VERSION=0.9.57
+export CFN_LINT_VERSION=1.63.0
 
 # system upgrades and tools
 export DEBIAN_FRONTEND=noninteractive
@@ -37,6 +38,11 @@ cd -
 # taskcat
 apt-get -y -q install python3 python3-pip
 pip3 install --break-system-packages -q taskcat==$TASKCAT_VERSION
+# Pin cfn-lint explicitly: taskcat only requires some cfn_lint, so the image
+# otherwise keeps whatever version resolved at build time. `taskcat lint`
+# uses cfn-lint's bundled AWS spec, and an old spec rejects newer valid
+# values (cfn-lint 1.47.1 fails E3690 on Aurora PostgreSQL 15.19).
+pip3 install --break-system-packages -q cfn-lint==$CFN_LINT_VERSION
 # Note: taskcat 0.9.41 requires requests>=2.31.0
 # Removed requests downgrade as it conflicts with taskcat requirements
 

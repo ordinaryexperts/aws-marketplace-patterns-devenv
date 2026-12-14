@@ -1,5 +1,7 @@
 # Unreleased
 
+* Pin `cfn-lint` to 1.63.0 (was whatever version `taskcat` resolved, 1.47.1 in `:2.8.6`). The old bundled AWS spec made `taskcat lint` reject Aurora PostgreSQL 15.19 and Aurora MySQL 3.10.6 (E3690), the engine versions in oe-patterns-cdk-common 4.7.0.
+
 # 2.8.6
 
 * Bump bundled Node.js from 20 → 22 (LTS, EOL 2027-04-30). Node 20 reached EOL on 2026-04-30 and JSII emits an end-of-life warning banner on every CDK invocation in pattern repos. Node 22 is officially supported by JSII / aws-cdk-lib.
