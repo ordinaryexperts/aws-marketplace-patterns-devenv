@@ -1,5 +1,7 @@
 # Unreleased
 
+* Fix `packer.sh`: the post-build `aws ec2 describe-images` call ran without a region and failed with `NoRegion`; it now uses the region from the packer manifest (falling back to `AWS_REGION`/`AWS_DEFAULT_REGION`, then `us-east-1`). The "copy into ..." hint now names the pattern's own `cdk/<app>/<app>_stack.py` instead of always `jitsi_stack.py`.
+
 # 2.8.7
 
 * Pin `cfn-lint` to 1.63.0 (was whatever version `taskcat` resolved, 1.47.1 in `:2.8.6`). The old bundled AWS spec made `taskcat lint` reject Aurora PostgreSQL 15.19 and Aurora MySQL 3.10.6 (E3690), the engine versions in oe-patterns-cdk-common 4.7.0.
