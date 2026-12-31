@@ -206,7 +206,10 @@ def publish_template(version: str, ami_param_name: str) -> str:
 
     publish-template.sh re-synthesizes the template and uploads nothing
     unless the new output is a valid CloudFormation template that still
-    declares ami_param_name.
+    declares ami_param_name. If the template is already published and
+    byte-identical (the usual case: it is published with the dev profile,
+    which owns the artifacts bucket, and submitted with the prod profile,
+    which cannot write to it), the published copy is used as is.
     """
     print("Publishing template to S3...")
 
@@ -214,22 +217,34 @@ def publish_template(version: str, ami_param_name: str) -> str:
         ["bash", "/scripts/publish-template.sh", version],
         capture_output=True,
         text=True,
-        env={**os.environ, "REQUIRE_PARAMETERS": ami_param_name},
+        env={
+            **os.environ,
+            "REQUIRE_PARAMETERS": ami_param_name,
+            "SKIP_IF_PUBLISHED": "1",
+        },
     )
 
     if result.returncode != 0:
         print(f"Error: Failed to publish template")
         print(result.stderr)
+        print(
+            "If this is an S3 AccessDenied under the prod profile, publish the "
+            "template first with the dev profile (make publish "
+            "TEMPLATE_VERSION=<version>) so the submit can reuse it."
+        )
         sys.exit(1)
 
     # Extract URL from output
     for line in result.stdout.split("\n"):
-        if "https://" in line and ".s3.amazonaws.com" in line:
-            url = line.strip()
-            if url.startswith("Copied to "):
-                url = url[len("Copied to "):]
-            print(f"  ✓ Published to {url}")
-            return url
+        line = line.strip()
+        for prefix, label in (
+            ("Copied to ", "Published to"),
+            ("Already published, unchanged: ", "Using already-published template"),
+        ):
+            if line.startswith(prefix) and line.endswith("template.yaml"):
+                url = line[len(prefix):]
+                print(f"  ✓ {label} {url}")
+                return url
 
     # publish-template.sh always prints the URL after a successful upload.
     # Guessing one here could point the submission at a template that was
