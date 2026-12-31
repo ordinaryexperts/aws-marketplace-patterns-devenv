@@ -19,6 +19,8 @@ from pathlib import Path
 import boto3
 import yaml
 
+from cfn_template_check import TemplateError, check_template
+
 
 CONFIG_FILE = "marketplace_config.yaml"
 CHANGESET_FILE = ".marketplace_changeset"
@@ -177,10 +179,14 @@ def validate_template_parameter(config: dict, version: str) -> bool:
         print("Run 'make synth-to-file' before submitting.")
         sys.exit(1)
 
-    with open(template_path) as f:
-        template = yaml.safe_load(f)
+    try:
+        template = check_template(template_path)
+    except TemplateError as exc:
+        print(f"Error: {template_path}: {exc}")
+        print("Run 'make synth-to-file' before submitting.")
+        sys.exit(1)
 
-    parameters = template.get("Parameters", {})
+    parameters = template.get("Parameters") or {}
     if param_name not in parameters:
         print(f"Error: Parameter {param_name} not found in template")
         print(f"Add this parameter to your CDK stack for version {version}")
@@ -195,14 +201,20 @@ def validate_template_parameter(config: dict, version: str) -> bool:
     return True
 
 
-def publish_template(version: str) -> str:
-    """Publish template to S3 and return the URL."""
+def publish_template(version: str, ami_param_name: str) -> str:
+    """Publish template to S3 and return the URL.
+
+    publish-template.sh re-synthesizes the template and uploads nothing
+    unless the new output is a valid CloudFormation template that still
+    declares ami_param_name.
+    """
     print("Publishing template to S3...")
 
     result = subprocess.run(
         ["bash", "/scripts/publish-template.sh", version],
         capture_output=True,
-        text=True
+        text=True,
+        env={**os.environ, "REQUIRE_PARAMETERS": ami_param_name},
     )
 
     if result.returncode != 0:
@@ -219,13 +231,12 @@ def publish_template(version: str) -> str:
             print(f"  ✓ Published to {url}")
             return url
 
-    # Construct URL if not found in output
-    config = load_config()
-    bucket = config.get("template_bucket")
-    pattern = config.get("template_pattern")
-    url = f"https://{bucket}.s3.amazonaws.com/{pattern}/{version}/template.yaml"
-    print(f"  ✓ Template URL: {url}")
-    return url
+    # publish-template.sh always prints the URL after a successful upload.
+    # Guessing one here could point the submission at a template that was
+    # never uploaded.
+    print("Error: publish-template.sh did not report the template URL")
+    print(result.stdout)
+    sys.exit(1)
 
 
 def cmd_submit(args):
@@ -254,7 +265,7 @@ def cmd_submit(args):
     print()
 
     # Publish template
-    template_url = publish_template(args.version)
+    template_url = publish_template(args.version, get_ami_parameter_name(config, args.version))
     print()
 
     # Parse release notes
