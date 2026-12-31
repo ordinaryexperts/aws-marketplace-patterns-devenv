@@ -1,6 +1,9 @@
 # Unreleased
 
 * Fix `packer.sh`: the post-build `aws ec2 describe-images` call ran without a region and failed with `NoRegion`; it now uses the region from the packer manifest (falling back to `AWS_REGION`/`AWS_DEFAULT_REGION`, then `us-east-1`). The "copy into ..." hint now names the pattern's own `cdk/<app>/<app>_stack.py` instead of always `jitsi_stack.py`.
+* Fix `publish-template.sh` uploading an empty template and exiting 0. It had no `set -e`, ignored `cdk synth`'s exit status (the `>` redirect had already truncated `dist/template.yaml`) and ended with an `echo`, so `make publish` and `make marketplace-submit` reported success and the Marketplace submission could reference an empty template. It now uses `set -euo pipefail`, synthesizes to a temporary file and uploads nothing unless the synth succeeds and the output passes the new `/scripts/cfn_template_check.py` (non-empty, valid YAML/JSON, non-empty `Resources`). It also fails on an empty version, an unparseable `marketplace_config.yaml`, an ambiguous pattern name and a failed upload. `publish-diagram.sh` likewise refuses a missing, empty or non-PNG `diagram.png` and fails on a failed upload. Synced from aws-marketplace-utilities (canonical copies and tests live there).
+* `marketplace.py submit`: checks `dist/template.yaml` with `cfn_template_check` (an empty file used to crash with `AttributeError`), requires the re-synthesized template to still declare the versioned AMI parameter before it is uploaded (`REQUIRE_PARAMETERS`), and stops if `publish-template.sh` does not report the URL instead of guessing one.
+* `lint.sh`: `set -euo pipefail`, so a failed `cdk synth` fails `make lint` instead of linting an empty template.
 
 # 2.8.7
 
