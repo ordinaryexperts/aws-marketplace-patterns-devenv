@@ -1,3 +1,7 @@
+# 2.8.9
+
+* `marketplace.py submit` reuses the already-published template when it is byte-identical to the fresh synth, instead of uploading it again. The submit runs with the prod profile, which cannot write to the artifacts bucket (it lives in the dev account): older images ignored that failed upload, and `:2.8.8` correctly stopped on it with S3 `AccessDenied`. Publish with the dev profile first (`make publish TEMPLATE_VERSION=<v>`), then submit with the prod profile. A changed or missing template is still uploaded, and the error now says to publish with the dev profile first. `publish-template.sh` gains `SKIP_IF_PUBLISHED=1` for this (synced from aws-marketplace-utilities 1.16.1).
+
 # 2.8.8
 
 * Fix `packer.sh`: the post-build `aws ec2 describe-images` call ran without a region and failed with `NoRegion`; it now uses the region from the packer manifest (falling back to `AWS_REGION`/`AWS_DEFAULT_REGION`, then `us-east-1`). The "copy into ..." hint now names the pattern's own `cdk/<app>/<app>_stack.py` instead of always `jitsi_stack.py`.
